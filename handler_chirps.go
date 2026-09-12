@@ -132,12 +132,6 @@ func (cfg *apiConfig) handlerListChirps(w http.ResponseWriter, r *http.Request){
 		return
 	}
 
-	if order == 1 {
-		sort.Slice(dbChirps, func(i, j int) bool { return dbChirps[i].CreatedAt.Before(dbChirps[j].CreatedAt) })
-	} else if order == 2 {
-		sort.Slice(dbChirps, func(i, j int) bool { return dbChirps[i].CreatedAt.After(dbChirps[j].CreatedAt) })
-	}
-
 	responseChirps := []Chirp{}
 
 	for _, dbChirp := range dbChirps {
@@ -149,6 +143,13 @@ func (cfg *apiConfig) handlerListChirps(w http.ResponseWriter, r *http.Request){
 			UserID:      dbChirp.UserID,
 		})
 	}
+
+	sort.Slice(responseChirps, func(i, j int) bool {
+		if order == DESC {
+			return responseChirps[i].CreatedAt.After(responseChirps[j].CreatedAt)
+		}
+		return responseChirps[i].CreatedAt.Before(responseChirps[j].CreatedAt)
+	})
 
 	respondWithJSON(w, http.StatusOK, responseChirps)
 }

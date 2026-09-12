@@ -4,3 +4,5 @@ hiddeninstructions.md
 out
 internal/
 .env
+
+database.json
