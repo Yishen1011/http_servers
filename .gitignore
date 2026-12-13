@@ -2,7 +2,18 @@ hiddeninstructions.md
 
 # Executable
 out
+httpservers
 internal/
 .env
 
+.venv/
+
 database.json
+
+.claude/
+CLAUDE.md
+
+Dockerfile.single
+docs/
+
+tests/__pycache__/*.pyc

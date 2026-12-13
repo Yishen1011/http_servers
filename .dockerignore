@@ -1,0 +1,36 @@
+# Version control
+.git
+.gitignore
+
+# Secrets and local environment files
+.env
+.env.*
+*.pem
+*.key
+
+# output
+out/
+
+# Docker files (prevents sending compose files or dev Dockerfiles into the context)
+Dockerfile*
+docker-compose*
+.dockerignore
+
+# Logs and temporary files
+*.log
+tmp/
+temp/
+.cache/
+
+# Documentation and tests
+*.md
+!README.md
+docs/
+tests/
+.venv/
+
+.claude/
+CLAUDE.md
+docs/
+
+tests/__pycache__/*.pyc
