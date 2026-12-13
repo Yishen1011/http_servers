@@ -2,6 +2,7 @@
 
 ![Go](https://img.shields.io/badge/Go-1.26.2-00ADD8?style=for-the-badge&logo=go&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-required-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+[![CI](https://github.com/Yishen1011/http_servers/actions/workflows/ci.yml/badge.svg)](https://github.com/Yishen1011/http_servers/actions/workflows/ci.yml)
 
 A small Go HTTP API for a Chirpy-style social app. It serves static files, manages users, authenticates requests with JWTs, stores chirps in PostgreSQL, and supports refresh tokens plus a webhook-driven user upgrade flow.
 
