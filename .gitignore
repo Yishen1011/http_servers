@@ -2,8 +2,7 @@ hiddeninstructions.md
 
 # Executable
 out
-httpservers
-internal/
+http_servers
 .env
 
 .venv/

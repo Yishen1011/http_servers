@@ -3,10 +3,6 @@ import pytest
 
 from conftest import BASE_URL, POLKA, create_user, unique_email, login
 
-def test_debug_auth_user(auth_user):
-    # print(auth_user)
-    assert {"email", "id", "token", "refresh_token"} <= auth_user.keys()
-
 # health
 def test_healthz():
     r = requests.get(f"{BASE_URL}/api/healthz", timeout=2)
@@ -20,10 +16,32 @@ def test_app_serves_html():
 
 # login
 def test_login_returns_tokens(auth_user):
-    r = requests.post(f"{BASE_URL}/api/login", json={"email": auth_user["email"], "password": auth_user["password"]}, timeout=2)
+    r = requests.post(
+        f"{BASE_URL}/api/login",
+        json={"email": auth_user["email"], "password": auth_user["password"]},
+        timeout=2,
+    )
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body.get("token"), body
+
+    assert body["id"] == auth_user["id"], body
+    assert body["email"] == auth_user["email"], body
+
+    # access token: a JWT is three base64url parts joined by dots
+    token = body.get("token")
+    assert token, body
+    parts = token.split(".")
+    assert len(parts) == 3 and all(parts), token
+
+    # refresh token: 64 hex characters, and different from the access token
+    refresh = body.get("refresh_token")
+    assert refresh, body
+    assert len(refresh) == 64, refresh
+    int(refresh, 16)
+    assert refresh != token
+
+    assert "password" not in body, body
+    assert "hashed_password" not in body, body
 
 def test_login_wrong_password_is_rejected(auth_user):
     r = requests.post(f"{BASE_URL}/api/login", json={"email": auth_user["email"], "password": "wrong"} , timeout=2)
@@ -38,17 +56,29 @@ def test_create_chirp_filters_bad_words(auth_user):
     assert r.status_code == 201, r.text
     ret_body = r.json()["body"]
     assert ret_body == expected, r.text
-    
+
+def test_chirp_is_max_length(auth_user):
+    headers = {"Authorization": "Bearer " + auth_user["token"], "Content-Type": "application/json"}
+    body =  {"body": "aaaaaaaaaaaaaaaaaaaa"
+                    "aaaaaaaaaaaaaaaaaaaa"
+                    "aaaaaaaaaaaaaaaaaaaa"
+                    "aaaaaaaaaaaaaaaaaaaa"
+                    "aaaaaaaaaaaaaaaaaaaa"
+                    "aaaaaaaaaaaaaaaaaaaa"
+                    "aaaaaaaaaaaaaaaaaaaa"}
+    r = requests.post(f"{BASE_URL}/api/chirps", json=body, headers=headers, timeout=2)
+    assert r.status_code == 201, r.text
+
 def test_chirp_too_long_is_rejected(auth_user):
     headers = {"Authorization": "Bearer " + auth_user["token"], "Content-Type": "application/json"}
     body =  {"body": "this is too long of a paragraph."
-    "aaaaaaaaaaaaaaaaaaaa"
-    "aaaaaaaaaaaaaaaaaaaa"
-    "aaaaaaaaaaaaaaaaaaaa"
-    "aaaaaaaaaaaaaaaaaaaa"
-    "aaaaaaaaaaaaaaaaaaaa"
-    "aaaaaaaaaaaaaaaaaaaa"
-    "aaaaaaaaaaaaaaaaaaaa"}
+                    "aaaaaaaaaaaaaaaaaaaa"
+                    "aaaaaaaaaaaaaaaaaaaa"
+                    "aaaaaaaaaaaaaaaaaaaa"
+                    "aaaaaaaaaaaaaaaaaaaa"
+                    "aaaaaaaaaaaaaaaaaaaa"
+                    "aaaaaaaaaaaaaaaaaaaa"
+                    "aaaaaaaaaaaaaaaaaaaa"}
     r = requests.post(f"{BASE_URL}/api/chirps", json=body, headers=headers, timeout=2)
     assert r.status_code == 400, r.text
 
@@ -106,6 +136,9 @@ def test_other_user_cannot_delete_chirp(auth_user):
     # Successful delete
     r = requests.delete(f"{BASE_URL}/api/chirps/{chirp.json()["id"]}", headers=headers_auth, timeout=2)
     assert r.status_code == 204, r.text
+
+    r = requests.get(f"{BASE_URL}/api/chirps/{chirp.json()["id"]}", headers=headers_auth, timeout=2)
+    assert r.status_code == 404, r.text
     
 
 # bad JWT
