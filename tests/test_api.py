@@ -42,6 +42,7 @@ def test_login_returns_tokens(auth_user):
 
     assert "password" not in body, body
     assert "hashed_password" not in body, body
+    assert 1 == 2
 
 def test_login_wrong_password_is_rejected(auth_user):
     r = requests.post(f"{BASE_URL}/api/login", json={"email": auth_user["email"], "password": "wrong"} , timeout=2)
