@@ -2,10 +2,15 @@
 
 ![Go](https://img.shields.io/badge/Go-1.26.2-00ADD8?style=for-the-badge&logo=go&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 [![CI](https://github.com/Yishen1011/http_servers/actions/workflows/ci.yml/badge.svg)](https://github.com/Yishen1011/http_servers/actions/workflows/ci.yml)
 
 A small JSON HTTP API in Go for a Twitter-style app called Chirpy. It serves static files, manages users, authenticates requests with JWTs and refresh tokens, stores chirps in PostgreSQL, and handles a payment webhook that upgrades users to "Chirpy Red".
+
+Alongside the API is a small machine-learning service that scores how likely a piece of text is to be spam.
+
+> **Docker, the ML service, and CI are documented in [DOCKER_AND_ML.md](DOCKER_AND_ML.md).** This README covers the Go API: installing it, running it, and calling it.
 
 ## Author
 
@@ -22,6 +27,7 @@ This project shows how to build a backend HTTP server in Go without a web framew
 - Short-lived JWT access tokens plus long-lived, revocable refresh tokens
 - Ownership checks on protected resources
 - API-key authentication for an incoming webhook
+- A Python spam-scoring service (scikit-learn + FastAPI), trained when its Docker image is built
 - A Docker Compose stack and a GitHub Actions pipeline that runs unit tests and end-to-end integration tests
 
 ## Features
@@ -35,12 +41,13 @@ This project shows how to build a backend HTTP server in Go without a web framew
 | Auth | Bearer JWTs (1 hour) and refresh tokens (60 days, revocable) |
 | Admin | Counts file server hits; resets the database in dev |
 | Webhooks | Handles Polka `user.upgraded` events to mark users as Chirpy Red |
+| Spam scoring | Separate service on port 8000 that returns a spam probability for a text. See [DOCKER_AND_ML.md](DOCKER_AND_ML.md#ml-spam-scorer) |
 
 ## Requirements
 
 To run with Docker (recommended): Docker with the Compose plugin. Nothing else.
 
-To run directly on your machine:
+To run the Go API directly on your machine:
 
 - Go `1.26.2` or newer
 - PostgreSQL
@@ -56,7 +63,7 @@ cp ci.env .env          # sample values; replace the secrets for anything real
 docker compose up --build
 ```
 
-The API is then available at `http://localhost:8080`. See [Docker](#docker) for details.
+This starts PostgreSQL, runs the migrations, and starts the API on `http://localhost:8080` and the spam scorer on `http://localhost:8000`. See [DOCKER_AND_ML.md](DOCKER_AND_ML.md#docker) for details.
 
 ## Run Without Docker
 
@@ -115,6 +122,8 @@ go run .
 
 The server listens on `http://localhost:8080`, and the static app is at `http://localhost:8080/app/`.
 
+To run the spam scorer without Docker as well, see [Run the ML service with local Python](DOCKER_AND_ML.md#run-with-local-python).
+
 ## Authentication
 
 | Used by | Header |
@@ -148,6 +157,8 @@ Errors are returned as JSON:
 | `POST` | `/api/polka/webhooks` | API key | Handle a Polka upgrade event |
 | `GET` | `/admin/metrics` | None | HTML page showing the `/app/` hit count |
 | `POST` | `/admin/reset` | None (dev only) | Delete all users, chirps, and tokens; reset hit count |
+
+The spam scorer's endpoints (`GET /healthz`, `POST /score` on port 8000) are listed in [DOCKER_AND_ML.md](DOCKER_AND_ML.md#endpoints).
 
 ## Example Requests
 
@@ -408,144 +419,46 @@ With `PLATFORM=dev`, returns `200 OK` with `Database reset to initial state.`, d
 |   |-- schema/                 # Goose migrations (001_users.sql ... 005_user_is_chirpy_red.sql)
 |   `-- queries/                # SQL queries that sqlc turns into Go
 |-- sqlc.yaml                   # sqlc configuration
+|-- ml/                         # Spam-scoring service (Python)
+|   |-- app.py                  # FastAPI app: /healthz and /score
+|   |-- train.py                # Trains the model and saves model.joblib
+|   |-- sample_data.py          # Labelled training sentences (120 spam, 120 ham)
+|   |-- config.py               # Model file location (MODEL_PATH)
+|   |-- requirements.txt        # scikit-learn, joblib, FastAPI, uvicorn
+|   |-- Dockerfile              # Builds the image and trains the model during the build
+|   `-- .dockerignore
 |-- tests/
-|   |-- test_api.py             # pytest integration tests against a running server
-|   |-- conftest.py             # Test fixtures and helpers
+|   |-- test_api.py             # pytest integration tests for the Go API
+|   |-- test_ml.py              # pytest integration tests for the spam scorer
+|   |-- conftest.py             # Fixtures, helpers, BASE_URL / ML_URL / POLKA_KEY
 |   |-- requirements.txt        # Python test dependencies
 |   `-- Dockerfile.tests        # Image that runs the integration tests
-|-- Dockerfile                  # Multi-stage build for the API image
+|-- Dockerfile                  # Multi-stage build for the Go API image
 |-- Dockerfile.goose            # Image that runs Goose migrations
-|-- compose.yaml                # db + migrate + api (+ tests) stack
-|-- .dockerignore               # Keeps secrets, tests, and docs out of the build context
+|-- compose.yaml                # db + migrate + api + ml (+ tests) stack
+|-- .dockerignore               # Keeps secrets, tests, and docs out of the API build
 |-- ci.env                      # Placeholder env values for CI; not real secrets
 |-- .github/workflows/ci.yml    # GitHub Actions: unit tests, then Docker integration tests
+|-- DOCKER_AND_ML.md            # Docker, ML service, and CI guide
 |-- go.mod / go.sum
 `-- README.md
 ```
 
 ## Testing
 
-### Unit tests
-
-The `internal/auth` package has Go unit tests:
+Go unit tests (the `internal/auth` package):
 
 ```bash
 go test ./...
 ```
 
-### Integration tests
+The integration tests in `tests/` call the running API and spam scorer over HTTP. How to run them, in Docker or with local Python, is in [DOCKER_AND_ML.md](DOCKER_AND_ML.md#testing).
 
-`tests/` contains pytest tests that call the real HTTP API: login and tokens, the bad-word filter, chirp length limits, filtering and sorting, refresh and revoke, delete permissions, rejection of bad JWTs, and the Polka webhook. They run against the full Docker stack (see below), so no local Python setup is needed.
+## Docker, ML, and CI
 
-The tests call `POST /admin/reset` first, so they need `PLATFORM=dev` and they **delete all data** in the database they point at.
+See **[DOCKER_AND_ML.md](DOCKER_AND_ML.md)** for:
 
-To run them in Docker, see [Run the integration tests](#run-the-integration-tests).
-
-#### Optional: run the integration tests with local Python
-
-This is useful for quick runs while editing tests, without rebuilding the test image. It needs Python 3.12 or newer and a running server, either from `go run .` or `docker compose up`.
-
-```bash
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r tests/requirements.txt
-```
-
-The tests read two environment variables:
-
-| Variable | Purpose | Default |
-| --- | --- | --- |
-| `BASE_URL` | Where the API is running | `http://localhost:8080` |
-| `POLKA_KEY` | Must match the server's `POLKA_KEY`, for the webhook tests | None |
-
-```bash
-export POLKA_KEY=replace-with-your-polka-api-key   # same value as in .env
-pytest tests
-```
-
-Run a single test with `pytest tests -k test_refresh_and_revoke`.
-
-## Docker
-
-### Why it exists
-
-Running the project by hand needs Go, a PostgreSQL server, a database created by hand, and the Goose CLI, all installed and configured in the right order. The Docker setup does all of that with one command:
-
-- **Same environment everywhere.** The API, database, and migrations run in pinned images (Go 1.26.2, Alpine 3.22, Postgres 18, Goose v3.30.2), so the project behaves the same on any machine.
-- **Correct startup order.** Compose starts Postgres, waits until it is healthy, runs the migrations, and starts the API only after the migrations succeed.
-- **Real integration tests.** The `tests` service runs the pytest suite against the API over HTTP, with a real database behind it. CI runs this same command, so a test that passes locally should pass in GitHub Actions.
-- **Small, safer image.** The API image is a multi-stage build: Go compiles a static binary in the first stage, and the final Alpine image contains only that binary, `index.html`, and `assets/`, running as a non-root user.
-
-### Services in `compose.yaml`
-
-| Service | Image | Role |
-| --- | --- | --- |
-| `db` | `postgres:18` | Database `mydb` (user and password `postgres`), stored in the `db-data` volume. Reachable from other containers as `db:5432`; not published to your machine |
-| `migrate` | Built from `Dockerfile.goose` | Runs `goose up` on `sql/schema`, then exits |
-| `api` | Built from `Dockerfile` | The Go server, published on `localhost:8080`, with a health check on `/api/healthz` |
-| `tests` | Built from `tests/Dockerfile.tests` | Runs pytest against `http://api:8080`. Only starts when asked for (`test` profile) |
-
-### Configure
-
-Compose reads `.env` in the project root to fill in `DB_URL`, `PLATFORM`, `JWT_SECRET`, and `POLKA_KEY`. Inside Docker, the database host is `db` and the database name is `mydb`, so `DB_URL` differs from the one used without Docker:
-
-```env
-DB_URL=postgres://postgres:postgres@db:5432/mydb?sslmode=disable
-PLATFORM=dev
-JWT_SECRET=replace-with-a-long-random-secret
-POLKA_KEY=replace-with-your-polka-api-key
-```
-
-The quickest way to get a working file is `cp ci.env .env`. If you also run the server without Docker, keep that `.env` separate, or switch `DB_URL` between `localhost` and `db` as needed.
-
-### Run the API
-
-```bash
-docker compose up --build
-```
-
-Add `-d` to run in the background. When the `api` service reports healthy, try it:
-
-```bash
-curl http://localhost:8080/api/healthz
-```
-
-All the [example requests](#example-requests) work unchanged against this stack.
-
-### Run the integration tests
-
-```bash
-docker compose run --rm --build tests
-```
-
-This builds the images, starts `db`, `migrate`, and `api` if they are not running, waits for the API to be healthy, and runs pytest. To use exactly the values CI uses instead of your `.env`:
-
-```bash
-docker compose --env-file ci.env run --rm --build tests
-```
-
-### Useful commands
-
-```bash
-docker compose ps                                   # service status and health
-docker compose logs -f api                          # follow API logs
-docker compose exec db psql -U postgres -d mydb     # open a SQL shell in the database
-docker compose run --rm migrate status              # show which migrations are applied
-docker compose down                                 # stop and remove containers (data is kept)
-docker compose down -v                              # also delete the database volume
-```
-
-### Troubleshooting
-
-- **Port 8080 is already in use:** stop any `go run .` server, or change the `api` port mapping to something like `"8081:8080"`.
-- **`api` exits with "... must be set":** a variable is missing from `.env`.
-- **`migrate` fails to connect:** check that `DB_URL` uses host `db` and database `mydb`.
-- **Schema looks out of date after adding a migration:** run `docker compose up --build` again; `migrate` applies new migrations on every start.
-- **Start from an empty database:** `docker compose down -v`, then `docker compose up --build`.
-
-## CI
-
-`.github/workflows/ci.yml` runs on every push to any branch:
-
-1. **Go unit tests:** `go test -race -v ./...` in a `golang:1.26.2` container.
-2. **Docker integration tests:** after the unit tests pass, runs `docker compose run --rm --build tests` with `ci.env`. If it fails, it prints the API logs, and it always tears the stack down with `docker compose down -v`.
+- Why the project uses Docker, what each Compose service does, and how to run it locally
+- What the spam scorer is for, how it's trained, and how to run and call it
+- Running the integration tests
+- The GitHub Actions pipeline and the pull-request workflow for `main`

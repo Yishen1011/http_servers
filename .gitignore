@@ -1,18 +1,37 @@
-hiddeninstructions.md
-
-# Executable
-out
-http_servers
+# Secrets
+# Real environment values. ci.env (placeholder values) is tracked on purpose.
 .env
+.env.*
+!.env.example
 
+# Go build output
+/http_servers
+/out
+
+# Python
 .venv/
+__pycache__/
+*.pyc
+.pytest_cache/
 
-database.json
+# ML
+# The model is trained during the Docker build, so never commit it.
+*.joblib
+# Local-only model analysis script
+ml/analyze.py
 
+# Local notes and experiments
+/docs/
+/hiddeninstructions.md
+/Dockerfile.single
+
+# Claude Code
 .claude/
-CLAUDE.md
+/CLAUDE.md
 
-Dockerfile.single
-docs/
-
-tests/__pycache__/*.pyc
+# Editors, OS, logs
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

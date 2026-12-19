@@ -52,6 +52,20 @@ services:
       start_period: 30s
     restart: on-failure
   
+  ml:
+    build:
+      context: ./ml
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: on-failure
+
   tests:
     build: 
       context: ./tests
@@ -60,8 +74,11 @@ services:
     environment:
       - BASE_URL=http://api:8080
       - POLKA_KEY=${POLKA_KEY}
+      - ML_URL=http://ml:8000
     depends_on:
       api:
+        condition: service_healthy
+      ml:
         condition: service_healthy
 
 volumes:

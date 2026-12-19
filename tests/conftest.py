@@ -5,6 +5,7 @@ import requests
 
 BASE_URL = os.getenv("BASE_URL", "http://localhost:8080")
 POLKA = os.getenv("POLKA_KEY")
+ML_URL = os.getenv("ML_URL", "http://localhost:8000")
 
 def unique_email() -> str:
     return f"user-{uuid.uuid4().hex[:8]}@example.com"
