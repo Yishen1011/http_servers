@@ -1,36 +1,52 @@
-# Version control
-.git
-.gitignore
+# Build context for the Go API (Dockerfile) and migrations (Dockerfile.goose).
+# The API build only needs the Go source, go.mod/go.sum, index.html, and assets/.
 
-# Secrets and local environment files
+# Secrets
 .env
 .env.*
+*.env
 *.pem
 *.key
 
-# output
-out/
+# Version control and CI
+.git
+.gitignore
+.github/
 
-# Docker files (prevents sending compose files or dev Dockerfiles into the context)
+# Docker and Compose files
 Dockerfile*
-docker-compose*
 .dockerignore
+compose*.yaml
+docker-compose*
 
-# Logs and temporary files
+# Go build output
+http_servers
+out
+
+# Other services (they have their own build contexts)
+ml/
+tests/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Docs and local notes
+*.md
+docs/
+hiddeninstructions.md
+
+# Claude Code
+.claude/
+
+# Editors, OS, logs, temp files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
 *.log
 tmp/
 temp/
 .cache/
-
-# Documentation and tests
-*.md
-!README.md
-docs/
-tests/
-.venv/
-
-.claude/
-CLAUDE.md
-docs/
-
-tests/__pycache__/*.pyc

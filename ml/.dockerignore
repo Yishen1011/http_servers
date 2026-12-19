@@ -1,0 +1,24 @@
+# Build context for the spam scorer (ml/Dockerfile).
+# The image only needs requirements.txt, config.py, sample_data.py, train.py, and app.py.
+
+# Secrets
+.env
+.env.*
+
+# Model file: trained fresh during the build, never copied in
+*.joblib
+
+# Local-only files
+analyze.py
+*.md
+
+# Docker files
+Dockerfile
+.dockerignore
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/

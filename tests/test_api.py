@@ -59,26 +59,13 @@ def test_create_chirp_filters_bad_words(auth_user):
 
 def test_chirp_is_max_length(auth_user):
     headers = {"Authorization": "Bearer " + auth_user["token"], "Content-Type": "application/json"}
-    body =  {"body": "aaaaaaaaaaaaaaaaaaaa"
-                    "aaaaaaaaaaaaaaaaaaaa"
-                    "aaaaaaaaaaaaaaaaaaaa"
-                    "aaaaaaaaaaaaaaaaaaaa"
-                    "aaaaaaaaaaaaaaaaaaaa"
-                    "aaaaaaaaaaaaaaaaaaaa"
-                    "aaaaaaaaaaaaaaaaaaaa"}
+    body =  {"body": "a" * 140}
     r = requests.post(f"{BASE_URL}/api/chirps", json=body, headers=headers, timeout=2)
     assert r.status_code == 201, r.text
 
 def test_chirp_too_long_is_rejected(auth_user):
     headers = {"Authorization": "Bearer " + auth_user["token"], "Content-Type": "application/json"}
-    body =  {"body": "this is too long of a paragraph."
-                    "aaaaaaaaaaaaaaaaaaaa"
-                    "aaaaaaaaaaaaaaaaaaaa"
-                    "aaaaaaaaaaaaaaaaaaaa"
-                    "aaaaaaaaaaaaaaaaaaaa"
-                    "aaaaaaaaaaaaaaaaaaaa"
-                    "aaaaaaaaaaaaaaaaaaaa"
-                    "aaaaaaaaaaaaaaaaaaaa"}
+    body =  {"body": "a" * 141}
     r = requests.post(f"{BASE_URL}/api/chirps", json=body, headers=headers, timeout=2)
     assert r.status_code == 400, r.text
 

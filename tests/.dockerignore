@@ -1,0 +1,17 @@
+# Build context for the integration tests (tests/Dockerfile.tests).
+# The image only needs requirements.txt and the test files.
+
+# Secrets
+.env
+.env.*
+
+# Docker files
+Dockerfile*
+.dockerignore
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
