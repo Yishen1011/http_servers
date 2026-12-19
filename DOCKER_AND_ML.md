@@ -23,8 +23,8 @@ Running the project by hand needs Go, a PostgreSQL server, a database created by
 | Service | Built from | Port | Role |
 | --- | --- | --- | --- |
 | `db` | `postgres:18` image | Internal only (`db:5432`) | Database `mydb` (user and password `postgres`), stored in the `db-data` volume |
-| `migrate` | `Dockerfile.goose` | None | Runs `goose up` on `sql/schema`, then exits |
-| `api` | `Dockerfile` | `localhost:8080` | The Go API, with a health check on `/api/healthz` |
+| `migrate` | `docker/migrate.Dockerfile` | None | Runs `goose up` on `sql/schema`, then exits |
+| `api` | `docker/api.Dockerfile` | `localhost:8080` | The Go API, with a health check on `/api/healthz` |
 | `ml` | `ml/Dockerfile` | `localhost:8000` | The spam scorer, with a health check on `/healthz` |
 | `tests` | `tests/Dockerfile.tests` | None | Runs pytest against `http://api:8080` and `http://ml:8000`. Only starts when asked for (`test` profile) |
 
@@ -56,7 +56,7 @@ curl http://localhost:8080/api/healthz     # OK
 curl http://localhost:8000/healthz         # {"status":"ok"}
 ```
 
-All the [API example requests](README.md#example-requests) in the main README work unchanged against this stack.
+All the [example requests](API_EXAMPLES.md) work unchanged against this stack.
 
 ### Useful commands
 
@@ -120,70 +120,7 @@ The service listens on port **8000**. No authentication.
 | `GET` | `/healthz` | Health check |
 | `POST` | `/score` | Spam probability for a text |
 
-#### `GET /healthz`
-
-```bash
-curl http://localhost:8000/healthz
-```
-
-Response `200 OK`:
-
-```json
-{ "status": "ok" }
-```
-
-#### `POST /score`
-
-```bash
-curl -X POST http://localhost:8000/score \
-  -H "Content-Type: application/json" \
-  -d '{"text":"free money click now"}'
-```
-
-Response `200 OK`:
-
-```json
-{ "spam": 0.96 }
-```
-
-A normal post:
-
-```bash
-curl -X POST http://localhost:8000/score \
-  -H "Content-Type: application/json" \
-  -d '{"text":"my code finally compiles"}'
-```
-
-```json
-{ "spam": 0.08 }
-```
-
-Exact numbers can change slightly whenever the model is retrained.
-
-Rules for `text`:
-
-- Leading and trailing spaces are removed first.
-- It must then be 1 to 140 characters, the same limit as a chirp.
-- Empty text, whitespace-only text, text over 140 characters, or a missing `text` field returns `422 Unprocessable Entity`, in FastAPI's standard error format:
-
-```bash
-curl -i -X POST http://localhost:8000/score \
-  -H "Content-Type: application/json" \
-  -d '{"text":"   "}'
-```
-
-```json
-{
-  "detail": [
-    {
-      "type": "string_too_short",
-      "loc": ["body", "text"],
-      "msg": "String should have at least 1 character",
-      "...": "..."
-    }
-  ]
-}
-```
+The `text` field is trimmed and must then be 1 to 140 characters, the same limit as a chirp. Anything else returns `422 Unprocessable Entity`. Example requests and responses are in [API_EXAMPLES.md](API_EXAMPLES.md#spam-scorer-port-8000).
 
 The service doesn't decide what counts as spam. It only returns the score, and the caller picks a threshold (0.5 is a reasonable starting point).
 
