@@ -20,7 +20,7 @@ services:
   migrate:
     build: 
       context: .
-      dockerfile: Dockerfile.goose
+      dockerfile: docker/migrate.Dockerfile
     volumes:
       - ./sql/schema:/sql/schema
     environment:
@@ -33,7 +33,7 @@ services:
   api:
     build: 
       context: .
-      dockerfile: Dockerfile
+      dockerfile: docker/api.Dockerfile
     environment:
       - PLATFORM=${PLATFORM}
       - JWT_SECRET=${JWT_SECRET}

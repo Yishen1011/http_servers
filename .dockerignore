@@ -1,4 +1,4 @@
-# Build context for the Go API (Dockerfile) and migrations (Dockerfile.goose).
+# Build context for the Go API (docker/api.Dockerfile) and migrations (docker/migrate.Dockerfile).
 # The API build only needs the Go source, go.mod/go.sum, index.html, and assets/.
 
 # Secrets
@@ -14,6 +14,7 @@
 .github/
 
 # Docker and Compose files
+docker/
 Dockerfile*
 .dockerignore
 compose*.yaml
